@@ -104,14 +104,30 @@ class CipherMiner:
 
         # Mine the block (proof-of-work)
         target = "0" * self.blockchain.difficulty
-        while new_block.hash[:self.blockchain.difficulty] != target:
-            new_block.nonce += 1
-            new_block.hash = new_block.calculate_hash()
-            block_hashes += 1
+        try:
+            while new_block.hash[:self.blockchain.difficulty] != target:
+                new_block.nonce += 1
+                new_block.hash = new_block.calculate_hash()
+                block_hashes += 1
 
-            # Print progress every 10000 hashes
-            if block_hashes % 10000 == 0:
-                print(f"  Tried {block_hashes:,} hashes... (current: {new_block.hash[:16]}...)")
+                # Update global hash count in real-time (every 1000 hashes for performance)
+                if block_hashes % 1000 == 0:
+                    self.total_hashes += 1000
+
+                # Print progress every 10000 hashes
+                if block_hashes % 10000 == 0:
+                    print(f"  Tried {block_hashes:,} hashes... (current: {new_block.hash[:16]}...)")
+
+        except KeyboardInterrupt:
+            # If interrupted, add remaining hashes to total
+            remaining_hashes = block_hashes % 1000
+            self.total_hashes += remaining_hashes
+            print(f"\n  Mining interrupted after {block_hashes:,} attempts")
+            raise  # Re-raise to be caught by the outer handler
+
+        # Add any remaining hashes that weren't counted in the loop
+        remaining_hashes = block_hashes % 1000
+        self.total_hashes += remaining_hashes
 
         block_end_time = time.time()
         block_time = block_end_time - block_start_time
@@ -121,7 +137,6 @@ class CipherMiner:
 
         # Update statistics
         self.blocks_mined += 1
-        self.total_hashes += block_hashes
 
         # Print success message
         print(f"\n✓ Block #{new_block_index} mined successfully!")
